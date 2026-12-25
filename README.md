@@ -10,6 +10,115 @@ VLRAG is a single-user workspace for asking questions across documents. It build
 
 [Quick start](#quick-start) · [How retrieval works](#how-retrieval-works) · [Configuration](#configuration) · [Privacy](#privacy) · [Run locally](#run-locally)
 
+## Quick start
+
+You can run VLRAG on your own computer with one terminal. The first setup installs dependencies and builds the interface. After that, go straight to [Run locally](#run-locally).
+
+### 1. Install the prerequisites
+
+| What you need | How to check |
+| --- | --- |
+| [Python 3.11](https://www.python.org/downloads/) with pip | Windows: `python --version` · macOS/Linux: `python3.11 --version` |
+| [Node.js 22](https://nodejs.org/en/download) (22.12 or newer in the 22.x series) and npm | `node --version` and `npm --version` |
+| Internet access and your own API key for at least one [model provider](#configuration) | Required for indexing documents and answering questions |
+| [Git](https://git-scm.com/downloads) | Optional if you download the ZIP |
+
+SQLite is included with Python. VLRAG creates its local database on first startup. You do not need Docker, a separate database server, or a vector database.
+
+### 2. Download the project
+
+Choose **one** method.
+
+**Download ZIP** — [Download the main branch](https://github.com/manilaxmisisvas/VectorlessRAG/archive/refs/heads/main.zip) or select **Code → Download ZIP** on GitHub. Extract the archive. Open the extracted folder, usually `VectorlessRAG-main`, in your terminal. On Windows, you can right-click inside the folder and select **Open in Terminal**.
+
+**Clone with Git** — Open a terminal in the folder where you want to keep the project and run
+
+```sh
+git clone https://github.com/manilaxmisisvas/VectorlessRAG.git
+cd VectorlessRAG
+```
+
+You are in the **project root** when you can see `README.md`, `backend` and `frontend` together. Run `dir` in PowerShell or `ls` on macOS/Linux to check.
+
+### 3. Install dependencies and build the interface
+
+Run only the block for your operating system. The commands use the virtual environment directly, so activation is optional.
+
+**Windows PowerShell**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+if (!(Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
+
+Set-Location frontend
+npm.cmd ci
+npm.cmd run build
+Set-Location ..
+```
+
+**macOS or Linux**
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r backend/requirements.txt
+[ -f backend/.env ] || cp backend/.env.example backend/.env
+
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+Wait for the build to complete. You should now have `.venv`, `backend/.env` and `frontend/dist/index.html`. If a command fails, resolve the error before continuing.
+
+### 4. Add your API key
+
+Open `backend/.env` in a text editor. For example, create a [Gemini API key](https://aistudio.google.com/apikey) and replace the empty Gemini entry with your own key. The value below is a placeholder.
+
+```dotenv
+GEMINI_API_KEY=replace_with_your_own_key
+```
+
+You can instead set `OPENROUTER_API_KEY` or `OPENCODE_API_KEY`. Leave unused keys blank and keep the model settings from [the template](backend/.env.example) unless you need to change them. Save the file as `.env`, without a `.txt` extension.
+
+> [!IMPORTANT]
+> Keep keys in `backend/.env`. Never put them in frontend code or commit them to Git. Model requests may incur charges. Read [Privacy](#privacy) before uploading private files.
+
+### 5. Start VLRAG
+
+From the project root, run the command block for your system. Keep the terminal open while using the app.
+
+**Windows PowerShell**
+
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+**macOS or Linux**
+
+```bash
+cd backend
+../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Wait for `Application startup complete`, then open **[VLRAG in your browser](http://127.0.0.1:8000)**. If the page does not open, check the [health endpoint](http://127.0.0.1:8000/api/health) and [troubleshooting guide](#troubleshooting).
+
+### 6. Check your first answer
+
+1. Create a plain text file named `sample.txt` anywhere on your computer. Paste the following sentence and save it.
+
+   > The community garden opens on Saturday at 9 AM. Volunteers should bring gloves and a water bottle.
+
+2. In **Document Library**, select **Upload**, choose `sample.txt`, and confirm the pending upload.
+3. Wait for **Ready**. Open **New chat**, select `sample.txt`, and ask **What should volunteers bring?**
+4. The answer should mention **gloves and a water bottle**. Open **Sources** to compare the answer with the original sentence.
+
+Press **Ctrl+C** in the terminal to stop VLRAG. Your documents and conversations stay in `backend/data/`. To start again, repeat only [step 5](#5-start-vlrag).
+
 ## Explore a document
 
 1. **Document Library** — Upload a file, monitor extraction and indexing, or resume a stopped job. Start with a short PDF or Markdown file.
@@ -18,28 +127,6 @@ VLRAG is a single-user workspace for asking questions across documents. It build
 4. **Sources and Trace** — Check the passages supporting each claim, see which branches the agent visited, and review whether it found enough evidence.
 
 A question submitted during indexing waits while the chat tab stays open. If a model fails after retrieval, **Retry from sources** can reuse the saved passages. A dislike requests a new traversal and preserves the earlier answer.
-
-## Quick start
-
-The commands below use Windows PowerShell, Python 3.11, Node.js 22.12 or later in the 22.x line, npm, and Git. You need at least one configured model provider for indexing and chat.
-
-```powershell
-git clone https://github.com/manilaxmisisvas/VectorlessRAG.git
-Set-Location VectorlessRAG
-
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-if (!(Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
-
-Set-Location frontend
-npm ci
-npm run build
-Set-Location ..
-```
-
-Open `backend/.env` in an editor and set your API key. For Gemini, use `GEMINI_API_KEY`. Leave unused provider keys blank. The [environment template](backend/.env.example) lists the available settings.
-
-Start the [backend](#terminal-1--backend) and open [VLRAG on port 8000](http://127.0.0.1:8000). The backend serves the built frontend and applies database migrations at startup. A second terminal is only needed for frontend development.
 
 ## How retrieval works
 
@@ -116,6 +203,11 @@ OpenRouter and OpenCode use free model routes. Availability can change, and seve
 
 | Symptom | Action |
 | --- | --- |
+| Python or npm command missing | Install the prerequisites, reopen your terminal and check the versions. On Windows, try `py -3.11 -m venv .venv` if `python` is unavailable. |
+| Linux cannot create the virtual environment | Install the venv package for your Python version, such as `python3.11-venv` on Debian-based systems. |
+| Cannot find `requirements.txt` or `package.json` | Start setup in the project root. Run npm commands inside `frontend` and Uvicorn inside `backend`. |
+| API key missing or rejected | Check the filename and key in `backend/.env`, save it and restart the backend. Check that your account can access the selected model. |
+| Port 8000 already in use | Stop the previous server with **Ctrl+C** before starting another instance. |
 | Indexing stopped | Read the status in Document Library. After resolving the issue, select **Resume** to reuse saved batches. |
 | HTTP 429 | Check the provider quota and wait for capacity. Reducing parallelism can help with per-minute limits. |
 | No verified answer | Inspect **Sources** and **Trace**, narrow the question, or retry from saved evidence. |
@@ -124,27 +216,36 @@ OpenRouter and OpenCode use free model routes. Availability can change, and seve
 
 ## Run locally
 
-Start each terminal in the cloned repository root. Complete [Quick start](#quick-start) before the first run.
+For everyday use, follow [Start VLRAG](#5-start-vlrag). The backend serves the built frontend on port 8000. After changing frontend code, rebuild it or use the two-terminal development workflow below.
 
-### Terminal 1 — Backend
+### Terminal 1 - Backend
+
+Open a terminal in the project root. For automatic backend reloads during development, use the command for your platform.
+
+**Windows PowerShell**
 
 ```powershell
 Set-Location backend
 ..\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload --reload-include .env --reload-exclude data --no-access-log
 ```
 
-Wait for `Application startup complete`. Open [http://127.0.0.1:8000](http://127.0.0.1:8000) to use the built interface.
+**macOS or Linux**
 
-### Terminal 2 — Frontend
+```bash
+cd backend
+../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload --reload-include .env --reload-exclude data --no-access-log
+```
 
-For live frontend development, keep the backend running and open a second terminal.
+### Terminal 2 - Frontend
 
-```powershell
-Set-Location frontend
+Open a second terminal in the project root. Leave the backend running.
+
+```sh
+cd frontend
 npm run dev
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite forwards API requests to the backend on port 8000.
+If PowerShell blocks `npm.ps1`, use `npm.cmd run dev`. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) for live frontend updates. Vite forwards API calls to port 8000.
 
 ### Stop the servers
 
