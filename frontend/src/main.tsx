@@ -13,7 +13,7 @@ import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import highlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
-import { api, Inspector } from "./Inspect";
+import { api, Inspector, visitorReady } from "./Inspect";
 import {
   Library,
   Search,
@@ -47,6 +47,7 @@ import {
 import TreeExplorer from "./TreeExplorer";
 import "./style.css";
 
+const cloud = import.meta.env.MODE === "cloud";
 const client = new QueryClient();
 const useTheme = create<{ dark: boolean; flip: () => void }>((set) => ({
   dark: localStorage.theme === "dark",
@@ -276,6 +277,9 @@ function App() {
     const ids: string[] = [];
     for (const f of pending) {
       try {
+        await visitorReady;
+        if (cloud && f.size > 4 * 1024 * 1024)
+          throw Error("Choose a file under 4 MiB for this Vercel workspace.");
         const fd = new FormData();
         fd.append("file", f);
         progress(f.name + " · 0%");
@@ -519,7 +523,7 @@ function App() {
           </Button>
           <div className="foot">
             <i className={health.data?.storage ? "online" : ""} />
-            Local storage · SQLite
+            {cloud ? "Vercel Drive" : "Local storage"} · SQLite
           </div>
         </nav>
       )}
@@ -579,6 +583,7 @@ function App() {
             <h1>Your documents</h1>
             <p className="page-intro">
               Upload files, check indexing progress and manage originals.
+              {cloud && " Maximum file size is 4 MiB."}
             </p>
             <div className="row">
               <input

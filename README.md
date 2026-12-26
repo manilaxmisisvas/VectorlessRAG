@@ -214,6 +214,36 @@ OpenRouter and OpenCode use free model routes. Availability can change, and seve
 | Frontend missing on port 8000 | Run `npm run build` in `frontend`, then restart the backend. |
 | Backend unavailable | Check [health](http://127.0.0.1:8000/api/health) and the backend terminal. Interactive API documentation is at [Swagger UI](http://127.0.0.1:8000/docs). |
 
+## Public chat on Vercel
+
+Visitors go straight to chat. An automatic browser cookie connects each visitor to a separate library and chat history. The cookie expires after one year. Anyone using the same browser profile shares that history. Clearing site cookies loses access to the previous workspace and leaves its files on the drive. Delete sensitive documents and chats before clearing cookies.
+
+All visitors use the deployment owner's model quotas and may incur charges. The gateway in `api/gateway.mjs` starts FastAPI in a named Vercel Sandbox called `vlrag` on demand. Its 20-minute sessions can interrupt long requests. Refresh and retry if a session ends while you are working. Unfinished indexing resumes when the visitor returns. The cloud upload limit is 4 MiB per file.
+
+Cloud uploads, SQLite and backups live on the 1 GiB Vercel Drive named `workspace`. They are separate from `backend/data` on your computer. Watch storage and Sandbox usage in the Vercel dashboard. The same model privacy rules apply as in local mode.
+
+### Updating the linked project
+
+1. For a new deployment, set `VLRAG_GATEWAY_TOKEN` to a random 32-byte secret encoded as hex and configure at least one provider key as sensitive **Production** variables in Vercel. The gateway uses the token internally to reach the sandbox. Existing projects keep their variables between deployments.
+2. Run `vercel deploy --prod` from the linked project root. The cloud build uses Vite mode `cloud`. Local frontend builds retain the original loopback setup.
+3. After the build succeeds and active requests finish, run `vercel sandbox stop vlrag` if the sandbox is running. The next visit loads the new backend code and environment. Python dependency changes also require updating the sandbox environment.
+
+### Provisioning a fresh runtime
+
+For a new linked project, run the following commands once from the project root with the Vercel CLI installed and signed in. The sandbox image must include `uv` and `flock`. The drive and sandbox must be in the same region.
+
+```sh
+vercel drives get-or-create workspace --region iad1 --max-size 1GiB
+vercel sandbox create --name vlrag --region iad1 --timeout 20m --vcpus 2 --publish-port 8000 --mount workspace:/mnt/workspace --snapshot-expiration none --keep-last-snapshots 1 --keep-last-snapshots-for none
+vercel sandbox cp backend/requirements.txt vlrag:/vercel/requirements.txt
+vercel sandbox exec vlrag -- sudo install -d -o ubuntu -g ubuntu /mnt/workspace/data
+vercel sandbox exec vlrag -- uv venv --python 3.11 /vercel/venv
+vercel sandbox exec vlrag -- uv pip install --python /vercel/venv/bin/python -r /vercel/requirements.txt
+vercel sandbox exec vlrag -- uv pip install --python /vercel/venv/bin/python opencv-python-headless
+vercel sandbox exec vlrag -- uv cache clean
+vercel sandbox stop vlrag
+```
+
 ## Run locally
 
 For everyday use, follow [Start VLRAG](#5-start-vlrag). The backend serves the built frontend on port 8000. After changing frontend code, rebuild it or use the two-terminal development workflow below.

@@ -30,6 +30,7 @@ from core import (
     protect_output,
     rows,
     safe_data,
+    workspace,
 )
 from extract import formats, ocr_available, validate
 from indexer import describe, ingest
@@ -48,15 +49,14 @@ def schedule(d):
     tasks[d].add_done_callback(lambda _: tasks.pop(d, None))
 
 
-@asynccontextmanager
-async def lifespan(app):
+def initialize_workspace():
     with db() as c:
         c.execute("pragma journal_mode=wal")
         if (
             cfg.enable_automatic_backups
             and c.execute("pragma user_version").fetchone()[0]
         ):
-            with sqlite3.connect(data / "backup.db") as dest:
+            with sqlite3.connect(workspace.get() / "backup.db") as dest:
                 c.backup(dest)
     from alembic import command
     from alembic.config import Config
@@ -67,6 +67,11 @@ async def lifespan(app):
             router.use_backup() and "Gemini daily quota" in d["status"]
         ):
             schedule(d["id"])
+
+
+@asynccontextmanager
+async def lifespan(app):
+    initialize_workspace()
     yield
     for t in list(tasks.values()):
         t.cancel()
@@ -177,10 +182,13 @@ async def upload(file: UploadFile):
         validate(name, b, file.content_type or "")
     except Exception:
         raise Reject("Unsupported, unsafe or mismatched file") from None
-    d = hashlib.sha256(b).hexdigest()
+    # Indexing tasks and progress are keyed by document ID across all visitors.
+    folder = workspace.get()
+    prefix = folder.name.encode() if folder != data else b""
+    d = hashlib.sha256(prefix + b).hexdigest()
     if one("select id from docs where id=?", d):
         raise Reject("Already in library")
-    (data / d).write_bytes(b)
+    (folder / d).write_bytes(b)
     execute(
         "insert into docs(id,name,size,created,status) values(?,?,?,?,?)",
         d,
@@ -205,7 +213,7 @@ async def remove(d: str):
     if d in tasks or active:
         raise Reject("Wait for processing or chat to finish")
     execute("delete from docs where id=?", d)
-    (data / d).unlink(missing_ok=True)
+    (workspace.get() / d).unlink(missing_ok=True)
     return True
 
 
@@ -244,7 +252,7 @@ def original(d: str):
         ):
             protect_output(json.loads(row[0]))
     return FileResponse(
-        data / d, filename=r["name"], media_type="application/octet-stream"
+        workspace.get() / d, filename=r["name"], media_type="application/octet-stream"
     )
 
 

@@ -5,6 +5,7 @@ import re
 import sqlite3
 import unicodedata
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from pydantic import PositiveInt, SecretStr
@@ -48,8 +49,11 @@ if key:
     os.environ["GOOGLE_API_KEY"] = key
 data = Path("data")
 data.mkdir(exist_ok=True)
+workspace = ContextVar("workspace", default=data)
 engine = create_engine(
-    "sqlite:///data/recall.db", poolclass=NullPool, connect_args={"timeout": 10}
+    "sqlite:///data/recall.db",
+    poolclass=NullPool,
+    creator=lambda: sqlite3.connect(workspace.get() / "recall.db", timeout=10),
 )
 
 

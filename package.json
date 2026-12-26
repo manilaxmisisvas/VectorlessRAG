@@ -1,0 +1,11 @@
+{
+  "name": "vectorless-rag",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm ci --prefix frontend && npm run build --prefix frontend -- --mode cloud"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "5.4.1"
+  }
+}

@@ -1,4 +1,5 @@
 # Local credentials, data and logs
+.vercel/
 .env
 .env.*
 !.env.example

@@ -1,7 +1,12 @@
 import React, { useState } from "react";
 import { JSONTree } from "react-json-tree";
 import { ChevronRight, FileText, GitBranch, Quote, X } from "lucide-react";
+// Let the first parallel library requests share one anonymous browser cookie.
+export const visitorReady = import.meta.env.MODE === "cloud"
+  ? fetch("/api/session", { cache: "no-store" }).catch(() => undefined)
+  : Promise.resolve();
 export async function api(path: string, method = "GET", body?: any) {
+  await visitorReady;
   const r = await fetch("/api/" + path, { method, body });
   const data = await r.json();
   if (!r.ok)

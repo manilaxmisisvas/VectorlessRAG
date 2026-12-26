@@ -4,7 +4,7 @@ import json
 import time
 
 from agents import Outline, Run, Summary, Visual
-from core import Reject, cfg, data, db, dump, execute, log, one, safe_data
+from core import Reject, cfg, db, dump, execute, log, one, safe_data, workspace
 from extract import extract
 
 
@@ -30,8 +30,10 @@ def make_tree(doc, tid, root):
         if level > cfg.max_tree_depth:
             raise Reject("Tree depth limit")
         nid = tid + "." + path
+        # Numeric paths like version 1 plus .0.0.0 look like IPv4 addresses
+        # to the privacy filter. Keep the root .0 and label child segments.
         children = [
-            build(k, nid, level + 1, path + "." + str(i)) for i, k in enumerate(kids)
+            build(k, nid, level + 1, path + ".n" + str(i)) for i, k in enumerate(kids)
         ]
         refs = (
             [tid + ":" + str(el["index"])]
@@ -186,7 +188,7 @@ async def ingest(d):
 
                     try:
                         els, images = await asyncio.to_thread(
-                            extract, data / d, doc["name"], on_page
+                            extract, workspace.get() / d, doc["name"], on_page
                         )
                     finally:
                         extracting = False

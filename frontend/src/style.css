@@ -5,8 +5,12 @@
   --ink: #202431;
   --line: #e4e6ec;
   --sub: #686f80;
-  --accent: #5045bf;
-  --tint: #efedff;
+  --accent: #b94400;
+  --tint: #fff0e1;
+  --primary: #c94d00;
+  --primary-hover: #ab3d00;
+  --focus: #ea650a;
+  accent-color: var(--accent);
   display: flex;
   height: 100dvh;
   color: var(--ink);
@@ -23,8 +27,9 @@
   --ink: #ececf3;
   --line: #343541;
   --sub: #acafc1;
-  --accent: #bcb6ff;
-  --tint: #302d4b;
+  --accent: #ffa65c;
+  --tint: #402718;
+  --focus: #ff9038;
   color-scheme: dark;
 }
 button,
@@ -82,8 +87,6 @@ nav button:hover {
   display: inline-grid;
   place-items: center;
   border-radius: 10px;
-  background: linear-gradient(135deg, #897dff, #4a39bb);
-  color: white;
   width: 32px;
   height: 32px;
   flex: none;
@@ -92,16 +95,15 @@ nav button:hover {
   width: 65%;
   height: 65%;
 }
-.primary,
-nav .primary:hover {
-  background: #594ccb;
+.primary {
+  background: var(--primary);
   color: white;
   font-weight: 550;
   padding: 10px 15px;
 }
 .primary:hover,
 nav .primary:hover {
-  background: #4638ae;
+  background: var(--primary-hover);
   color: white;
 }
 nav .primary {
@@ -188,7 +190,7 @@ article {
   height: 54px;
   width: 54px;
   border-radius: 16px;
-  box-shadow: 0 6px 20px #6150bc33;
+  box-shadow: 0 6px 20px #e8651233;
 }
 h1 {
   font-weight: 600;
@@ -217,8 +219,12 @@ h2 {
   background: var(--bg);
   text-align: left;
 }
-.composer:focus-within {
-  border-color: #9489ed;
+.composer:focus-within,
+.search:focus-within {
+  border-color: var(--focus);
+}
+.app :focus-visible {
+  outline-color: var(--focus);
 }
 textarea {
   resize: none;
